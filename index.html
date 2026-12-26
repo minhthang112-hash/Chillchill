@@ -21,7 +21,7 @@ label{display:block;font-size:13px;color:var(--mute);margin-top:8px}#msg,#lmsg{c
 .rname{padding:4px;font-weight:700;font-size:13px;line-height:1.2}.rname small{display:block;font-weight:400;color:var(--mute)}
 div.rname{align-self:center}
 .cell{border:0;padding:6px 2px;min-width:0;line-height:1.25;border-radius:8px;text-align:center}.cell .tm{display:block;font-size:12px}.cell b{display:block;font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.free{background:var(--free);color:var(--freeink)}.busy{background:var(--busy);color:#fff}.past{background:var(--line);color:var(--mute)}
+.free{background:var(--free);color:var(--freeink)}.busy{background:var(--busy);color:#fff}.past{background:var(--line);color:var(--mute)}.off{background:#F5C518;color:#2B2000}
 .extra{grid-column:1/-1;text-align:left;font-size:13px;border:1px solid var(--busy);border-radius:10px;padding:8px 12px}
 footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}footer button{font-size:13px}
 </style></head><body><main>
@@ -75,6 +75,8 @@ function preset(r,k,d){const [,sl,p]=R[r],n=N.get(sl);
  return null}
 const span=(d,k,r)=>{const x=preset(r,k,d);return[d+"T"+x.t1,x.d2+"T"+x.t2]};
 const overlap=(r,s,e,skip)=>items.filter(b=>b.room===r&&b.id!==skip&&b.start<e&&b.end>s);
+/* Đúng khung: giờ nhận và giờ trả trùng khớp một khung, qua đêm hoặc nguyên ngày của phòng */
+const exact=b=>["s0","s1","s2","night","day"].some(k=>{const[s,e]=span(b.start.slice(0,10),k,b.room);return s===b.start&&e===b.end});
 const times=b=>`${b.start.slice(11)} ${vn(b.start)} → ${b.end.slice(11)} ${vn(b.end)}`;
 const label=b=>staff?`${times(b)} · ${b.name}`:`${times(b)} · Đã đặt`;
 function bkButton(b){const x=el("button","bk");x.append(el("div",null,R[b.room][0]+" · "+label(b)));
@@ -86,11 +88,11 @@ function render(){const v=$("view");v.textContent="";$("date").value=day;if(!sta
  $("login").hidden=staff;$("imp").hidden=$("logout").hidden=!staff;
  $("tDay").classList.toggle("on",tab==="day");$("tList").classList.toggle("on",tab==="list");if(!ready)return;
  if(tab==="day"){const now=iso(new Date())+"T"+new Date().toTimeString().slice(0,5);
-  const leg=el("div","legend");leg.append(el("span","key free","Trống"),el("span","key busy","Đã đặt"),el("span","key past","Đã qua"));if(staff)leg.append(el("span","mute","Bấm tên phòng để đặt giờ khác"));v.append(leg);
+  const leg=el("div","legend");leg.append(el("span","key free","Trống"),el("span","key busy",staff?"Đúng khung":"Đã đặt"));if(staff)leg.append(el("span","key off","Lệch giờ"));leg.append(el("span","key past","Đã qua"));if(staff)leg.append(el("span","mute","Bấm tên phòng để đặt giờ khác"));v.append(leg);
   const g=el("div","grid");["Phòng","Khung 1","Khung 2","Khung 3","Qua đêm"].forEach(t=>g.append(el("div","head",t)));
   R.forEach(([name],r)=>{const rn=node("rname",()=>openForm(null,r,"custom"));rn.append(name);if(staff)rn.append(el("small",null,"+ đặt"));g.append(rn);
    ["s0","s1","s2","night"].forEach(k=>{const[s,e]=span(day,k,r),hits=overlap(r,s,e),hit=hits[0];
-    const c=node("cell "+(hit?"busy":e<=now?"past":"free"),()=>hit?openForm(hit):openForm(null,r,k));
+    const off=staff&&hits.some(b=>!exact(b));const c=node("cell "+(hit?(off?"off":"busy"):e<=now?"past":"free"),()=>hit?openForm(hit):openForm(null,r,k));
     const txt=hit?(staff?hit.name+(hits.length>1?" +"+(hits.length-1):""):"Đã đặt"):e<=now?"Qua":"Trống";
     c.append(el("span","tm",s.slice(11)),el("span","tm",e.slice(11)),el("b",null,txt));g.append(c)});
    items.filter(b=>b.room===r&&(b.kind==="custom"||b.kind==="day")&&b.start<add(day,1)+"T00:00"&&b.end>day+"T00:00").sort((a,b)=>a.start.localeCompare(b.start)).forEach(b=>{const x=node("extra",()=>openForm(b));x.textContent=(b.kind==="day"?"Nguyên ngày: ":"Giờ khác: ")+label(b);g.append(x)})});
