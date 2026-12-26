@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lịch đặt phòng Chill Chill</title>
+<style>
+:root{--bg:#FBF7F2;--card:#fff;--ink:#2B2523;--mute:#7A6F69;--line:#E8DED5;--free:#E4F3EA;--freeink:#1F6B45;--busy:#B03A5B;--acc:#8A3B52}
+@media(prefers-color-scheme:dark){:root{--bg:#1B1817;--card:#262120;--ink:#F3ECE6;--mute:#AFA39B;--line:#3A3330;--free:#1F3A2C;--freeink:#9EDBB8;--busy:#C4506F;--acc:#D9819A}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px}
+main{max-width:640px;margin:auto;padding:12px 12px 40px}h1{font-size:19px;margin:4px 0 10px}
+.row{display:flex;gap:8px;align-items:center}.row>.g{flex:1;min-width:0}
+input,select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.mute{color:var(--mute);font-size:13px}.bk{display:block;width:100%;text-align:left;margin-top:6px}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(96vw,460px);padding:16px;max-height:92vh}
+label{display:block;font-size:13px;color:var(--mute);margin-top:8px}#msg,#lmsg{color:var(--busy);font-weight:600;margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.key{font-size:12px;border-radius:6px;padding:2px 8px}
+.grid{display:grid;grid-template-columns:minmax(64px,1.1fr) repeat(4,minmax(0,1fr));gap:4px}
+.head{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);font-size:12px;font-weight:700;text-align:center;padding:6px 0;z-index:1}
+.rname{padding:4px;font-weight:700;font-size:13px;line-height:1.2}.rname small{display:block;font-weight:400;color:var(--mute)}
+div.rname{align-self:center}
+.cell{border:0;padding:6px 2px;min-width:0;line-height:1.25;border-radius:8px;text-align:center}.cell .tm{display:block;font-size:12px}.cell b{display:block;font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.free{background:var(--free);color:var(--freeink)}.busy{background:var(--busy);color:#fff}.past{background:var(--line);color:var(--mute)}
+.extra{grid-column:1/-1;text-align:left;font-size:13px;border:1px solid var(--busy);border-radius:10px;padding:8px 12px}
+footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}footer button{font-size:13px}
+</style></head><body><main>
+<h1>Lịch đặt phòng · Chill Chill</h1>
+<div id="tabs" class="row tabs" hidden><button id="tDay" class="g on">Theo ngày</button><button id="tList" class="g">Danh sách</button></div>
+<div id="dayBar" class="row" style="margin-top:8px"><button id="prev" aria-label="Ngày trước">‹</button><input id="date" type="date" class="g"><button id="next" aria-label="Ngày sau">›</button><button id="today">Hôm nay</button></div>
+<div id="listBar" hidden style="margin-top:8px"><input id="q" placeholder="Tìm tên hoặc số điện thoại"></div>
+<p id="status" class="mute">Đang tải lịch…</p><div id="view"></div>
+<footer><button id="login">Nhân viên đăng nhập</button><button id="imp" hidden>Nhập lịch cũ</button><button id="logout" hidden>Đăng xuất</button><input id="file" type="file" accept=".json" hidden></footer>
+</main>
+<dialog id="ldlg"><form id="lform"><b>Nhân viên đăng nhập</b>
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="pass">Mật khẩu</label><input id="pass" type="password" autocomplete="current-password" required>
+<div id="lmsg" role="alert"></div>
+<div class="row" style="margin-top:12px"><span class="g"></span><button type="button" id="lclose">Đóng</button><button class="pri">Đăng nhập</button></div></form></dialog>
+<dialog id="dlg"><form id="form">
+<b id="ftitle">Đặt phòng</b>
+<label for="room">Phòng</label><select id="room"></select>
+<label for="kind">Loại đặt</label><select id="kind"></select>
+<label for="d1">Ngày nhận</label><input id="d1" type="date" required>
+<div class="row"><div class="g"><label for="t1">Giờ nhận</label><input id="t1" type="time" required></div><div class="g"><label for="t2">Giờ trả</label><input id="t2" type="time" required></div></div>
+<label for="d2">Ngày trả</label><input id="d2" type="date" required>
+<label for="name">Tên khách</label><input id="name" required>
+<label for="phone">Số điện thoại</label><input id="phone" inputmode="tel">
+<div class="row"><div class="g"><label for="price">Giá (đ)</label><input id="price" type="number" min="0" step="1000" required></div><div class="g"><label for="dep">Đã cọc (đ)</label><input id="dep" type="number" min="0" step="1000"></div></div>
+<label for="note">Ghi chú</label><textarea id="note" rows="2"></textarea>
+<div id="msg" role="alert"></div>
+<div class="row" style="margin-top:12px"><button type="button" id="del" hidden>Xoá lịch</button><span class="g"></span><button type="button" id="close">Đóng</button><button class="pri" id="save">Lưu</button></div>
+</form></dialog>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {getFirestore,collection,doc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyCHSqN32mum7zpkGsG6UgRDd9w7TtTx1Pg",authDomain:"chill-chill-5bd48.firebaseapp.com",projectId:"chill-chill-5bd48",storageBucket:"chill-chill-5bd48.firebasestorage.app",messagingSenderId:"897111734153",appId:"1:897111734153:web:06077b1f00a2c8964f1358"};
+
+const A=[["10:30","13:30"],["14:00","17:00"],["17:30","20:30"]],B=[["11:00","14:00"],["14:30","17:30"],["18:00","21:00"]],C=[["11:30","14:30"],["15:00","18:00"],["18:30","21:30"]],D=[["10:00","13:00"],["13:30","16:30"],["17:00","20:00"]];
+const N=new Map([[A,["21:00","10:00"]],[B,["21:30","10:30"]],[C,["22:00","11:00"]],[D,["20:30","09:30"]]]);
+const P0=[240,380,680,980],P1=[250,390,690,990],P2=[260,400,700,999];
+const R=[["Lãng Mạn",A,P1],["Tươi Mát",B,P1],["Ngọt Ngào",C,P0],["Bình Yên",C,P1],["Huyền Bí",A,P0],["Ấm Áp",D,P1],["Dịu Êm",A,P1],["Thương Nhớ",D,P2],["Si Mê",B,P1],["Mơ Màng",C,P2]];
+const KINDS=[["s0","Khung giờ 1"],["s1","Khung giờ 2"],["s2","Khung giờ 3"],["night","Qua đêm"],["day","Nguyên ngày"],["custom","Ngoài khung giờ"]];
+const $=i=>document.getElementById(i);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const add=(s,n)=>{const d=new Date(s+"T12:00");d.setDate(d.getDate()+n);return iso(d)};
+const vn=s=>s.slice(8,10)+"/"+s.slice(5,7);const money=n=>Number(n||0).toLocaleString("vi-VN")+"đ";
+let day=iso(new Date()),tab="day",items=[],db=null,staff=false,ready=false,editing=null,stop=null;
+function preset(r,k,d){const [,sl,p]=R[r],n=N.get(sl);
+ if(k[0]==="s"){const s=sl[+k[1]];return{t1:s[0],t2:s[1],d2:d,price:p[0]*1000}}
+ if(k==="night")return{t1:n[0],t2:n[1],d2:add(d,1),price:p[1]*1000};
+ if(k==="day"){const w=[0,6].includes(new Date(d+"T12:00").getDay());return{t1:sl[0][0],t2:n[1],d2:add(d,1),price:p[w?3:2]*1000}}
+ return null}
+const span=(d,k,r)=>{const x=preset(r,k,d);return[d+"T"+x.t1,x.d2+"T"+x.t2]};
+const overlap=(r,s,e,skip)=>items.filter(b=>b.room===r&&b.id!==skip&&b.start<e&&b.end>s);
+const times=b=>`${b.start.slice(11)} ${vn(b.start)} → ${b.end.slice(11)} ${vn(b.end)}`;
+const label=b=>staff?`${times(b)} · ${b.name}`:`${times(b)} · Đã đặt`;
+function bkButton(b){const x=el("button","bk");x.append(el("div",null,R[b.room][0]+" · "+label(b)));
+ x.append(el("div","mute",[b.phone,money(b.price),b.dep?"cọc "+money(b.dep):"chưa cọc",b.note].filter(Boolean).join(" · ")));x.onclick=()=>openForm(b);return x}
+/* Khách chỉ thấy ô màu; nhân viên mới bấm được */
+const node=(cls,fn)=>{const e=el(staff?"button":"div",cls);if(staff)e.onclick=fn;return e};
+function render(){const v=$("view");v.textContent="";$("date").value=day;if(!staff)tab="day";
+ $("tabs").hidden=!staff;$("dayBar").hidden=tab!=="day";$("listBar").hidden=tab!=="list";
+ $("login").hidden=staff;$("imp").hidden=$("logout").hidden=!staff;
+ $("tDay").classList.toggle("on",tab==="day");$("tList").classList.toggle("on",tab==="list");if(!ready)return;
+ if(tab==="day"){const now=iso(new Date())+"T"+new Date().toTimeString().slice(0,5);
+  const leg=el("div","legend");leg.append(el("span","key free","Trống"),el("span","key busy","Đã đặt"),el("span","key past","Đã qua"));if(staff)leg.append(el("span","mute","Bấm tên phòng để đặt giờ khác"));v.append(leg);
+  const g=el("div","grid");["Phòng","Khung 1","Khung 2","Khung 3","Qua đêm"].forEach(t=>g.append(el("div","head",t)));
+  R.forEach(([name],r)=>{const rn=node("rname",()=>openForm(null,r,"custom"));rn.append(name);if(staff)rn.append(el("small",null,"+ đặt"));g.append(rn);
+   ["s0","s1","s2","night"].forEach(k=>{const[s,e]=span(day,k,r),hits=overlap(r,s,e),hit=hits[0];
+    const c=node("cell "+(hit?"busy":e<=now?"past":"free"),()=>hit?openForm(hit):openForm(null,r,k));
+    const txt=hit?(staff?hit.name+(hits.length>1?" +"+(hits.length-1):""):"Đã đặt"):e<=now?"Qua":"Trống";
+    c.append(el("span","tm",s.slice(11)),el("span","tm",e.slice(11)),el("b",null,txt));g.append(c)});
+   items.filter(b=>b.room===r&&(b.kind==="custom"||b.kind==="day")&&b.start<add(day,1)+"T00:00"&&b.end>day+"T00:00").sort((a,b)=>a.start.localeCompare(b.start)).forEach(b=>{const x=node("extra",()=>openForm(b));x.textContent=(b.kind==="day"?"Nguyên ngày: ":"Giờ khác: ")+label(b);g.append(x)})});
+  v.append(g)}
+ else{const q=$("q").value.trim().toLowerCase(),now=iso(new Date()),month=now.slice(0,7);
+  const m=items.filter(b=>b.start.startsWith(month));v.append(el("div","card",`Tháng ${month.slice(5)}: ${m.length} lịch · ${money(m.reduce((s,b)=>s+b.price,0))}`));
+  const l=items.filter(b=>q?(b.name+" "+b.phone).toLowerCase().includes(q):b.end>=now).sort((a,b)=>a.start.localeCompare(b.start));
+  l.forEach(b=>v.append(bkButton(b)));if(!l.length)v.append(el("p","mute",q?"Không tìm thấy lịch nào.":"Chưa có lịch sắp tới."))}}
+function apply(){const x=preset(+$("room").value,$("kind").value,$("d1").value||day);if(x){$("t1").value=x.t1;$("t2").value=x.t2;$("d2").value=x.d2;$("price").value=x.price}else{$("price").value="";if(!$("d2").value||$("d2").value<$("d1").value)$("d2").value=$("d1").value}$("msg").textContent=""}
+function openForm(b,r,k){editing=b?b.id:null;$("form").reset();$("msg").textContent="";$("ftitle").textContent=b?"Sửa lịch":"Đặt phòng";
+ $("del").hidden=!b;$("del").textContent="Xoá lịch";$("save").disabled=false;
+ if(b){$("room").value=b.room;$("kind").value=b.kind;$("d1").value=b.start.slice(0,10);$("t1").value=b.start.slice(11);$("d2").value=b.end.slice(0,10);$("t2").value=b.end.slice(11);$("name").value=b.name;$("phone").value=b.phone;$("price").value=b.price;$("dep").value=b.dep||"";$("note").value=b.note||""}
+ else{$("room").value=r;$("kind").value=k;$("d1").value=$("d2").value=day;apply()}
+ $("dlg").showModal()}
+/* "bookings": đầy đủ, chỉ nhân viên đọc. "busy": chỉ phòng và giờ, ai cũng đọc được */
+const pub=d=>({room:d.room,kind:d.kind,start:d.start,end:d.end});
+function put(batch,id,d){batch.set(doc(db,"bookings",id),d);batch.set(doc(db,"busy",id),pub(d))}
+function listen(){if(stop)stop();items=[];ready=false;$("status").textContent="Đang tải lịch…";render();
+ stop=onSnapshot(collection(db,staff?"bookings":"busy"),q=>{items=q.docs.map(d=>({id:d.id,...d.data()}));ready=true;$("status").textContent="";render()},
+  ()=>$("status").textContent=staff?"Tài khoản này chưa được cấp quyền nhân viên.":"Không tải được lịch. Hãy tải lại trang.")}
+R.forEach((r,i)=>$("room").add(new Option(r[0],i)));KINDS.forEach(([k,t])=>$("kind").add(new Option(t,k)));
+["room","kind","d1"].forEach(i=>$(i).onchange=()=>apply());
+["t1","t2","d2"].forEach(i=>$(i).onchange=()=>{$("kind").value="custom"});
+$("form").onsubmit=async ev=>{ev.preventDefault();const r=+$("room").value,s=$("d1").value+"T"+$("t1").value,e=$("d2").value+"T"+$("t2").value,m=$("msg");
+ if(e<=s){m.textContent="Giờ trả phải sau giờ nhận. Kiểm tra lại ngày trả.";return}
+ const hit=overlap(r,s,e,editing)[0];if(hit){m.textContent="Trùng lịch: "+label(hit);return}
+ const gap=(x,y)=>(new Date(y)-new Date(x))/60000;
+ const near=items.find(b=>b.room===r&&b.id!==editing&&((b.end<=s&&gap(b.end,s)<30)||(b.start>=e&&gap(e,b.start)<30)));
+ if(near){m.textContent="Chưa đủ 30 phút dọn phòng so với lịch: "+label(near);return}
+ $("save").disabled=true;
+ const data={room:r,kind:$("kind").value,start:s,end:e,name:$("name").value.trim(),phone:$("phone").value.trim(),price:+$("price").value,dep:+$("dep").value,note:$("note").value.trim()};
+ try{const w=writeBatch(db);put(w,editing||"b"+Date.now()+Math.random().toString(36).slice(2,7),data);await w.commit();$("dlg").close()}catch(err){m.textContent="Chưa lưu được. Kiểm tra mạng rồi thử lại."}
+ $("save").disabled=false};
+$("del").onclick=async()=>{if($("del").textContent!=="Bấm lần nữa để xoá"){$("del").textContent="Bấm lần nữa để xoá";return}
+ try{const w=writeBatch(db);w.delete(doc(db,"bookings",editing));w.delete(doc(db,"busy",editing));await w.commit();$("dlg").close()}catch(e){$("msg").textContent="Chưa xoá được, thử lại."}};
+$("close").onclick=()=>$("dlg").close();
+$("imp").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;
+ try{const list=JSON.parse(await f.text());
+  for(let i=0;i<list.length;i+=200){const w=writeBatch(db);list.slice(i,i+200).forEach(({id,...d})=>put(w,id,d));await w.commit()}
+  alert("Đã nhập "+list.length+" lịch.")}catch(e){alert("Chưa nhập được file này.")}
+ $("file").value=""};
+$("prev").onclick=()=>{day=add(day,-1);render()};$("next").onclick=()=>{day=add(day,1);render()};$("today").onclick=()=>{day=iso(new Date());render()};
+$("date").onchange=()=>{if($("date").value){day=$("date").value;render()}};
+$("tDay").onclick=()=>{tab="day";render()};$("tList").onclick=()=>{tab="list";render()};$("q").oninput=render;
+if(!firebaseConfig){$("status").textContent="Trang chưa được cấu hình Firebase.";$("login").hidden=true}
+else{const app=initializeApp(firebaseConfig),auth=getAuth(app);db=getFirestore(app);
+ $("login").onclick=()=>{$("lmsg").textContent="";$("ldlg").showModal()};$("lclose").onclick=()=>$("ldlg").close();
+ $("lform").onsubmit=async ev=>{ev.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("pass").value);$("pass").value="";$("ldlg").close()}catch(e){$("lmsg").textContent="Sai email hoặc mật khẩu."}};
+ $("logout").onclick=()=>signOut(auth);
+ onAuthStateChanged(auth,u=>{staff=!!u;listen()})}
+</script></body></html>
